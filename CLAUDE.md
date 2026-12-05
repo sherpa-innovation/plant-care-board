@@ -4,7 +4,8 @@ Read this before changing anything. Rules marked *enforced* are checked by the p
 the rest are checked by the reviewers.
 
 ## Project overview
-- A small web application: `src/app.py` is a WSGI application (`app`) serving HTML pages and a JSON API.
+- A small web application: `src/app.py` is a WSGI application (`app`) serving HTML pages (server-rendered
+  forms, no JSON API) [cite: src/app.py].
 - What it does, and why, is in the approved requirement and the approved architecture (HLD.md); this file says how it is built.
 
 ## Stack and dependencies
