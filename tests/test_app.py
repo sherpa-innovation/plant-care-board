@@ -4,7 +4,7 @@ import importlib
 import json
 import os
 import re
-from datetime import date
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
@@ -13,6 +13,11 @@ from urllib.parse import urlencode
 import pytest
 
 from app import app
+
+
+def today_iso() -> str:
+    """Today's date as an ISO string, the same way the app records a watering."""
+    return datetime.now(tz=timezone.utc).date().isoformat()
 
 
 def call(path: str) -> tuple[str, dict[str, str], str]:
@@ -117,7 +122,7 @@ def test_mark_watered_updates_date_and_name(tmp_path: Path) -> None:
     assert status == "303 See Other"
     assert headers["Location"] == "/"
     updated = next(p for p in read_plants(tmp_path) if p["id"] == plant_id)
-    assert updated["history"][-1] == {"date": date.today().isoformat(), "name": "Priya"}
+    assert updated["history"][-1] == {"date": today_iso(), "name": "Priya"}
 
 
 def test_update_visible_on_refresh(tmp_path: Path) -> None:
@@ -126,7 +131,7 @@ def test_update_visible_on_refresh(tmp_path: Path) -> None:
     plant_id = read_plants(tmp_path)[0]["id"]
     post(f"/water/{plant_id}", {"name": "Omar"})
     _, _, body = call("/")
-    assert date.today().isoformat() in body
+    assert today_iso() in body
     assert "Omar" in body
 
 
@@ -272,7 +277,7 @@ def test_write_failure_returns_503_and_recovers(tmp_path: Path, monkeypatch: pyt
     status, _, _ = post(f"/water/{plant_id}", {"name": "Priya"})
     assert status == "303 See Other"
     updated = next(p for p in read_plants(tmp_path) if p["id"] == plant_id)
-    assert updated["history"][-1] == {"date": date.today().isoformat(), "name": "Priya"}
+    assert updated["history"][-1] == {"date": today_iso(), "name": "Priya"}
 
 
 def test_data_survives_restart(tmp_path: Path) -> None:

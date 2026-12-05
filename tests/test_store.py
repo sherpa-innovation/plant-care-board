@@ -4,15 +4,20 @@ import json
 import os
 import threading
 import time
-from datetime import date
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlencode
 
 import pytest
-
 import store
+
 from app import app
+
+
+def today_iso() -> str:
+    """Today's date as an ISO string, the same way the app records a watering."""
+    return datetime.now(tz=timezone.utc).date().isoformat()
 
 
 def call(path: str) -> tuple[str, dict[str, str], str]:
@@ -126,7 +131,7 @@ def test_watering_added_to_history_alongside_existing(tmp_path: Path) -> None:
     assert plant["history"] == [
         {"date": "2024-01-01", "name": "Nora"},
         {"date": "2024-02-01", "name": "Omar"},
-        {"date": date.today().isoformat(), "name": "Priya"},
+        {"date": today_iso(), "name": "Priya"},
     ]
 
 
@@ -139,7 +144,7 @@ def test_sixth_watering_drops_oldest(tmp_path: Path) -> None:
     assert len(plant["history"]) == 5
     assert {"date": "2024-01-01", "name": "Person1"} not in plant["history"]
     assert plant["history"][0] == {"date": "2024-01-02", "name": "Person2"}
-    assert plant["history"][-1] == {"date": date.today().isoformat(), "name": "NewestPerson"}
+    assert plant["history"][-1] == {"date": today_iso(), "name": "NewestPerson"}
 
 
 def test_crash_during_write_leaves_old_file_intact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -177,4 +182,4 @@ def test_write_exception_releases_lock_for_next_call(tmp_path: Path, monkeypatch
     monkeypatch.setattr(os, "replace", real_replace)
     store.add_watering("fig-1", "Priya")  # must succeed promptly: the failed call must not hold the lock
     plant = read_plants(tmp_path)[0]
-    assert plant["history"][-1] == {"date": date.today().isoformat(), "name": "Priya"}
+    assert plant["history"][-1] == {"date": today_iso(), "name": "Priya"}
