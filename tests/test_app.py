@@ -178,7 +178,7 @@ def test_name_too_long_rejected(tmp_path: Path) -> None:
     before = read_plants(tmp_path)
     status, _, body = post(f"/water/{plant_id}", {"name": "A" * 31})
     assert status == "200 OK"
-    assert "30" in body
+    assert "name must be at most 30 characters" in body.lower()
     assert read_plants(tmp_path) == before
 
 

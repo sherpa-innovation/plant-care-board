@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import os
 import threading
-import time
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -73,21 +72,28 @@ def test_two_concurrent_waterings_both_recorded(tmp_path: Path, monkeypatch: pyt
     before_len = len(read_plants(tmp_path)[0]["history"])
 
     real_load, real_loads = json.load, json.loads
-    delayed = {"done": False}
+    # Deterministic interleaving, no sleeps: Alice's read (taken while she holds the lock) pauses on
+    # `continue_reading` until the test has started Bob's thread. Bob's own `add_watering()` call then
+    # blocks on the real `fcntl.flock` (held by Alice) rather than on any wall-clock delay, so the
+    # ordering is guaranteed by the lock itself, not by timing.
+    reading_started = threading.Event()
+    continue_reading = threading.Event()
+    paused_once = threading.Event()
 
-    def delay_once() -> None:
-        if not delayed["done"]:
-            delayed["done"] = True
-            time.sleep(0.2)
+    def pause_once() -> None:
+        if not paused_once.is_set():
+            paused_once.set()
+            reading_started.set()
+            continue_reading.wait(timeout=5)
 
     def slow_load(*args: object, **kwargs: object) -> object:
         result = real_load(*args, **kwargs)
-        delay_once()
+        pause_once()
         return result
 
     def slow_loads(*args: object, **kwargs: object) -> object:
         result = real_loads(*args, **kwargs)
-        delay_once()
+        pause_once()
         return result
 
     monkeypatch.setattr(json, "load", slow_load)
@@ -99,10 +105,13 @@ def test_two_concurrent_waterings_both_recorded(tmp_path: Path, monkeypatch: pyt
         results[name] = post(f"/water/{plant_id}", {"name": name})[0]
 
     first = threading.Thread(target=submit, args=("Alice",))
-    second = threading.Thread(target=submit, args=("Bob",))
     first.start()
-    time.sleep(0.05)  # give Alice time to start reading before Bob's attempt begins
+    assert reading_started.wait(timeout=5), "Alice never reached the lock-held read"
+
+    second = threading.Thread(target=submit, args=("Bob",))
     second.start()
+    continue_reading.set()  # let Alice finish; Bob stays blocked on the lock until she releases it
+
     first.join()
     second.join()
 
