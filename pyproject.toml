@@ -4,3 +4,9 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 110
+
+[tool.ruff.lint.per-file-ignores]
+# Approved test files (tests/test_app.py, tests/test_store.py) use `timezone.utc`; the platform blocks
+# any other change to them, so UP017 (prefer `datetime.UTC`) is silenced for just these two files.
+"tests/test_app.py" = ["UP017"]
+"tests/test_store.py" = ["UP017"]

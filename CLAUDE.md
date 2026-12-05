@@ -4,13 +4,17 @@ Read this before changing anything. Rules marked *enforced* are checked by the p
 the rest are checked by the reviewers.
 
 ## Project overview
-- A small web application: `src/app.py` is a WSGI application (`app`) serving HTML pages and a JSON API.
+- A small web application: `src/app.py` is a WSGI application (`app`) serving HTML pages (server-rendered
+  forms, no JSON API) [cite: src/app.py].
 - What it does, and why, is in the approved requirement and the approved architecture (HLD.md); this file says how it is built.
 
 ## Stack and dependencies
 - Python 3.13, standard library only in `src/` (`wsgiref`, `json`, `html`, `pathlib`).
 - In production gunicorn serves `app:app` (requirements.txt); nothing in `src/` imports it.
 - Add no dependency unless the approved architecture names it.
+- `src/store.py` serializes writes to its data file with `fcntl.flock` (stdlib, Linux-only) on a lock
+  file plus an atomic `os.replace()`; this only coordinates processes that share one filesystem, so the
+  app must be deployed as a single instance (no horizontal scale-out) [cite: src/store.py].
 
 ## Layout
 - Code lives in `src/` as plain modules; `src/app.py` holds the WSGI entry point `app`.
