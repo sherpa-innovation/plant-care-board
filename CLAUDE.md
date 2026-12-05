@@ -12,6 +12,9 @@ the rest are checked by the reviewers.
 - Python 3.13, standard library only in `src/` (`wsgiref`, `json`, `html`, `pathlib`).
 - In production gunicorn serves `app:app` (requirements.txt); nothing in `src/` imports it.
 - Add no dependency unless the approved architecture names it.
+- `src/store.py` serializes writes to its data file with `fcntl.flock` (stdlib, Linux-only) on a lock
+  file plus an atomic `os.replace()`; this only coordinates processes that share one filesystem, so the
+  app must be deployed as a single instance (no horizontal scale-out) [cite: src/store.py].
 
 ## Layout
 - Code lives in `src/` as plain modules; `src/app.py` holds the WSGI entry point `app`.
